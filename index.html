@@ -386,13 +386,16 @@ td .rm { background: none; border: 0; color: var(--muted); text-decoration: unde
 /* ===== Panel PDF reader + material list calculator ===== */
 const DEFAULTS = {
   studWaste: 2,      // % added to stud & trimmer counts
-  linealWaste: 18,   // % added to 2x4 / 2x6 lineal 12' counts
-  longWaste: 10,     // % added to 14'+ stock counts
-  ptWaste: 7,        // % added to treated + SYP plates
-  headerWaste: 5,    // % added to 2x8 / 2x10 / 2x12 headers
-  miscWaste: 10,     // % added to 1x and other lumber
+  linealWaste: 3,    // % added to 2x4 / 2x6 lineal 12' counts
+  longWaste: 5,      // % added to 14'+ stock counts
+  ptWaste: 0,        // % added to treated + SYP plates
+  headerWaste: 0,    // % added to 2x8 / 2x10 / 2x12 headers
+  miscWaste: 0,      // % added to 1x and other lumber
   wallsPerStackBoard: 5 // walls per 12' board of stack blocking (2x6) and of stack bracing (2x4)
 };
+// Bump when the default percentages change: allowances saved on a device before then are set back to the new defaults
+const ALLOW_VER = 2;
+const WASTE_KEYS = ['studWaste', 'linealWaste', 'longWaste', 'ptWaste', 'headerWaste', 'miscWaste'];
 
 const PRECUT = 92.625;
 const KERF = 0.125;
@@ -1016,7 +1019,11 @@ let state = PKGS.panel;
 const $ = id => document.getElementById(id);
 
 function loadOpt(pkg) {
-  try { const s = JSON.parse(localStorage.getItem('pml-allow' + PKG_INFO[pkg || 'panel'].store) || '{}'); return Object.assign({}, DEFAULTS, s); }
+  try {
+    const s = JSON.parse(localStorage.getItem('pml-allow' + PKG_INFO[pkg || 'panel'].store) || '{}') || {};
+    if (s.allowVer !== ALLOW_VER) { WASTE_KEYS.forEach(k => delete s[k]); s.allowVer = ALLOW_VER; }
+    return Object.assign({}, DEFAULTS, s);
+  }
   catch (e) { return Object.assign({}, DEFAULTS); }
 }
 function saveOpt() { try { localStorage.setItem('pml-allow' + PKG_INFO[state.pkg].store, JSON.stringify(state.opt)); } catch (e) {} }
@@ -1046,7 +1053,7 @@ function renderAllow() {
   }));
 }
 $('sheetPick').addEventListener('change', e => { state.opt.sheetPick = e.target.value; saveOpt(); recompute(); });
-$('resetAllow').onclick = () => { state.opt = Object.assign({}, DEFAULTS); saveOpt(); renderAllow(); recompute(); };
+$('resetAllow').onclick = () => { state.opt = Object.assign({}, DEFAULTS, { allowVer: ALLOW_VER }); saveOpt(); renderAllow(); recompute(); };
 
 /* ---------- panels in play ---------- */
 function samplePanels() {
