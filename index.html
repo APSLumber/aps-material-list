@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#2B2D31">
 <title>APS Material List</title>
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -15,18 +16,21 @@ img { max-width: 100%; }
 </style>
 <style>
 /* Layout: one working column — drop zone, then the material sheet as it prints, then the detail behind it. */
-/* Colors and type match the Lumber Tally around it */
+/* Type matches the Lumber Tally; colors are APS red and dark gray */
 :root {
-  --bg: #F4F1E8;
+  /* APS colors: red + dark gray (same as the APS Inventory app); warnings orange */
+  --bg: #EFEFF1;
   --paper: #ffffff;
-  --ink: #1F2420;
-  --muted: #5D6459;
-  --line: #DDD9CB;
-  --accent: #2F5D3A;
-  --accent-soft: #E3ECE0;
-  --warn: #B7852E;
-  --warn-soft: #F4E8CC;
-  --bad: #B5472B;
+  --ink: #1F2023;
+  --muted: #5E6066;
+  --line: #D9DADE;
+  --accent: #C8102E;
+  --accent-dark: #9B0C23;
+  --accent-soft: #F9E3E7;
+  --gray: #2B2D31;
+  --warn: #D2600A;
+  --warn-soft: #FBE7D6;
+  --bad: #D2600A;
   --font-display: "Inter", system-ui, sans-serif;
   --font-body: "Inter", system-ui, sans-serif;
   --font-data: "JetBrains Mono", ui-monospace, Consolas, monospace;
@@ -38,9 +42,11 @@ body { background: var(--bg); color: var(--ink); font-family: var(--font-body); 
 .wrap { padding-bottom: 8px; display: grid; gap: 18px; }
 /* standalone site: room around the page, and the company bar */
 .wrap { max-width: 1240px; margin: 0 auto; padding: 18px 20px 40px; }
-.site-bar { display: flex; align-items: center; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
-.site-bar img { height: 40px; width: auto; }
-.site-bar strong { font-size: 16px; }
+.site-bar { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 8px; background: var(--gray); color: #fff; border-bottom: 4px solid var(--accent); }
+.site-bar img { height: 40px; width: auto; background: #fff; border-radius: 6px; padding: 3px 6px; }
+.site-bar strong { font-size: 16px; letter-spacing: .02em; }
+.btn:not(:disabled):not(.ghost):hover { background: var(--accent-dark); border-color: var(--accent-dark); }
+.btn.ghost:not(:disabled):hover { background: var(--accent-soft); }
 @media (max-width: 700px) { .wrap { padding: 12px 12px 32px; } }
 header h1 { font-size: 22px !important; letter-spacing: -0.01em !important; }
 /* phones: the two halves of the sheet stack instead of scrolling sideways */
@@ -111,8 +117,8 @@ th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--lin
 th { font-family: var(--font-display); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
 td.n { text-align: right; font-family: var(--font-data); font-variant-numeric: tabular-nums; }
 .note { color: var(--muted); font-size: 13px; max-width: 70ch; }
-.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom, 0px));
-  background: var(--ink); color: var(--paper); padding: 9px 16px; border-radius: 6px; font-size: 14px; }
+.toast { z-index: 50; position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  background: var(--gray); color: var(--paper); border-left: 4px solid var(--accent); padding: 9px 16px; border-radius: 6px; font-size: 14px; }
 .pkg-tabs { display: flex; flex-wrap: wrap; width: fit-content; max-width: 100%; }
 .pkg-tabs button { font-size: 14px; padding: 10px 16px; flex: 1 1 auto; }
 @media (max-width: 520px) { .pkg-tabs { width: 100%; } .pkg-tabs button { padding: 9px 10px; font-size: 13px; } }
@@ -153,7 +159,7 @@ td.n { text-align: right; font-family: var(--font-data); font-variant-numeric: t
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
 .seg button { font: 600 13px var(--font-body); background: var(--paper); color: var(--ink); border: 0; padding: 7px 12px; cursor: pointer; }
 .seg button + button { border-left: 1px solid var(--line); }
-.seg button[aria-selected="true"] { background: var(--accent); color: var(--paper); }
+.seg button[aria-selected="true"] { background: var(--gray); color: var(--paper); }
 .seg button:focus-visible, .pl:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 select, textarea { font: 500 14px var(--font-body); color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; max-width: 100%; }
 textarea { width: 100%; resize: vertical; font-family: var(--font-data); }
