@@ -373,7 +373,7 @@ td .rm { background: none; border: 0; color: var(--muted); text-decoration: unde
       <p><b>Sheet size</b>: pick it under "Sheathing sheet size" (4x8, 4x9, 4x10 or 4x12). Left on "By wall height", it is picked from the standard wall height: up to 97" uses 4x8 sheets, 97" to 109" uses 4x9, and 109" to 121" uses 4x10. The same size is used for shear walls. If the picked sheets are shorter than a wall (4x8 covers 97", 4x9 109", 4x10 121", 4x12 145"), that wall gets the tall-wall extra below.</p>
       <p><b>Wall sheets</b>: take every wall that has sheathing on it, add up the length of their bottom plates, divide by 4' per sheet, and round up to the nearest 5.</p>
       <p><b>Shear wall sheets</b>: for each wall marked as a shear wall, its bottom plate length (one side) divided by 4' per sheet, rounded up to the nearest 5. Shear walls are only ever sheathed on one side. An exterior wall marked as a shear wall adds nothing, since its sheathing is already in the wall sheets above.</p>
-      <p><b>Tall walls</b>: exterior and shear walls taller than the standard wall height get extra sheathing. Up to 2' over standard adds 25%, 2' to 4' over adds 50%, and more than 4' over adds 100%. Standard height is the most common panel height unless you set it under Allowances.</p>
+      <p><b>Tall walls</b>: exterior and shear walls taller than the standard wall height get extra sheathing. By the wall's height compared with the standard height: over 100% up to 125% adds 25%, up to 150% adds 50%, up to 200% adds 100%, up to 225% adds 125%, up to 250% adds 150%, up to 300% adds 200%, up to 325% adds 225%, up to 350% adds 250%, and up to 400% adds 300% (the same steps carry on past that). Standard height is the most common panel height unless you set it under Allowances.</p>
     </div>
   </details>
 </div>
@@ -462,11 +462,15 @@ function fmtFtIn(x) {
   const r = x - ft * 12;
   return ft + "'-" + (r > 0.01 && r < 1 ? '0 ' : '') + fmtIn(r);
 }
-/* Extra sheathing for walls taller than standard: up to 2' over +25%, 2'-4' over +50%, more than 4' over +100%. */
+/* Extra sheathing for walls taller than standard (user rule 2026-12-08), by wall height as % of standard:
+   over 100-125% +25%, 125-150% +50%, 150-200% +100%, 200-225% +125%, 225-250% +150%, 250-300% +200%,
+   300-325% +225%, 325-350% +250%, 350-400% +300%; the same steps carry on past 400%. Each band includes its top number. */
 function tallFactor(h, std) {
-  if (h == null || std == null) return 1;
-  const d = h - std;
-  return d <= 0.01 ? 1 : d <= 24 ? 1.25 : d <= 48 ? 1.5 : 2;
+  if (h == null || std == null || !(std > 0) || h - std <= 0.01) return 1;
+  const over = h / std - 1, eps = 1e-6;
+  const whole = Math.ceil(over - eps) - 1, part = over - whole;   // part is in (0, 1]
+  const extra = whole + (part <= 0.25 + eps ? 0.25 : part <= 0.5 + eps ? 0.5 : 1);
+  return 1 + extra;
 }
 /* Sheet size the user picked ('4x8' ... '4x12'), or by the standard wall height: up to 97" = 4x8, up to 109" = 4x9,
    up to 121" = 4x10. cover = the tallest wall one sheet covers. */
