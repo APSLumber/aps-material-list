@@ -140,7 +140,7 @@ td.n { text-align: right; font-family: var(--font-data); font-variant-numeric: t
 .hw-add select { flex: 1 1 240px; min-width: 0; }
 .hw-add #hwName { flex: 1 1 200px; min-width: 0; }
 .hw-add #hwQty { width: 110px; }
-#hwTable td input { width: 80px; font: inherit; border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; text-align: right; }
+#hwTable td input, #stList td input { width: 80px; font: inherit; border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; text-align: right; }
 .shear { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 18px 18px 20px; display: grid; gap: 14px; min-width: 0; }
 .shear h2 { font-family: var(--font-display); font-size: 22px; margin: 0; }
 .shear > p { margin: 0; }
@@ -243,20 +243,14 @@ td .rm { background: none; border: 0; color: var(--muted); text-decoration: unde
 
   <section class="shear" id="stairs" aria-labelledby="stairsTitle">
     <h2 id="stairsTitle">Stair stringers</h2>
-    <p class="note" style="margin:0">Enter a stair's floor-to-floor height and the stringers are worked out to code limits (risers no taller than the max riser, treads at least 10"). The stringer boards are added to the material list.</p>
+    <p class="note" style="margin:0">Pick the stringer lumber and length and how many. They are added to the material list.</p>
     <div class="stair-form">
-      <label class="field">Stair name<input type="text" id="stName" placeholder="Basement stair"></label>
-      <label class="field">Floor to floor<input type="text" id="stRise" placeholder="9' 1 1/8&quot; or 109 1/8"></label>
-      <label class="field">Tread depth (in)<input type="text" id="stTread" value="10"></label>
-      <label class="field">Max riser (in)<input type="text" id="stMax" value="7 3/4"></label>
-      <label class="field">Stair width (in)<input type="text" id="stWidth" value="36"></label>
-      <label class="field">Stringers per stair<input type="number" id="stPer" min="1" step="1" value="3"></label>
       <label class="field">Lumber<select id="stLumber"></select></label>
       <label class="field" id="stThickWrap" hidden>LVL thickness<select id="stThick"><option value="1.75">1 3/4"</option><option value="1.5">1 1/2"</option></select></label>
-      <label class="field">How many of this stair<input type="number" id="stCount" min="1" step="1" value="1"></label>
+      <label class="field">Length<select id="stLen"></select></label>
+      <label class="field">How many<input type="number" id="stQty" min="1" step="1" placeholder="How many"></label>
     </div>
-    <div id="stPreview"></div>
-    <div class="actions"><button class="btn" id="stAddBtn">Add stair</button></div>
+    <div class="actions"><button class="btn" id="stAddBtn">Add stringers</button></div>
     <div id="stList"></div>
   </section>
 
@@ -1322,7 +1316,6 @@ function gridRows() {
   if (state.stairs.length) {
     rows.push([], ['', { v: 'Stair stringers', bold: true }]);
     stairOrder().forEach(o => rows.push(['', o.label], ['', '', o.ft + "'", o.qty]));
-    state.stairs.forEach(st => { const c = stairCalc(st); rows.push(['', stairNote(st, c), '', '']); });
   }
   if (state.hw.length) {
     rows.push([], ['', { v: 'Glue and screws', bold: true }]);
@@ -1794,30 +1787,10 @@ function parseInches(v) {
   const n = m ? +m[1] * 12 + inch(m[2]) : inch(t);
   return isFinite(n) && n > 0 ? n : null;
 }
-function stairCalc(st) {
-  const n = Math.max(2, Math.ceil(st.rise / st.maxRiser - 1e-9));
-  const r = st.rise / n, treads = n - 1, run = treads * st.tread;
-  const d = Math.hypot(r, st.tread);
-  const lum = lumberOf(st);
-  const need = Math.hypot(st.rise, run) + d;          // along the board, plus a step's worth for the end cuts
-  const ft = Math.max(8, Math.ceil(need / 24) * 2);   // stock lengths come in even feet
-  const throat = lum.depth - r * st.tread / d;
-  const boards = st.per * st.count;
-  return { n, r, treads, run, need, ft, throat, boards, lum, d };
-}
-function stairWarn(st, c) {
-  const w = [];
-  if (c.throat < STAIR_MIN_THROAT) w.push(`Only ${fmtIn(c.throat)} of wood is left under the cuts. Use a deeper stringer or support it underneath.`);
-  if (st.tread < 10) w.push('Treads under 10" are below the building code minimum.');
-  if (c.r < 4) w.push('Risers under 4" are below the building code minimum.');
-  if (c.ft > 20) w.push(`The stringer needs a ${c.ft}' board. Check that length is available, or use LVL or a landing.`);
-  if (st.per > 0 && st.width / (st.per - 1 || 1) > 18) w.push(`${st.per} stringers for a ${fmtIn(st.width)} wide stair puts them more than 18" apart. Add a stringer.`);
-  return w;
-}
-function stairNote(st, c) {
-  return `${st.name || 'Stair'}: ${c.n} risers @ ${fmtIn(c.r)}, ${c.treads} treads @ ${fmtIn(st.tread)}, total run ${fmtFtIn(c.run)}`;
-}
-// Every stringer board needed, combined by lumber and length
+const STAIR_LENGTHS = [8, 10, 12, 14, 16, 18, 20, 22, 24];
+// A stringer line: lumber + stock length + how many
+function stairCalc(st) { return { lum: lumberOf(st), ft: st.ft, boards: st.qty }; }
+// Every stringer board, combined by lumber and length
 function stairOrder() {
   const m = new Map();
   for (const st of state.stairs) {
@@ -1825,78 +1798,47 @@ function stairOrder() {
     const e = m.get(k) || { label: c.lum.label, t: c.lum.t, w: c.lum.w, kind: c.lum.kind, ft: c.ft, qty: 0 };
     e.qty += c.boards; m.set(k, e);
   }
-  return [...m.values()];
-}
-// Side view of one stringer: the cut steps, the board's bottom edge, and the floor
-function stairSvg(st, c) {
-  const W = 360, pad = 22, sc = (W - pad * 2) / Math.max(c.run + c.r * 2, 1);
-  const cOff = c.throat * c.d / st.tread;              // vertical drop from the inside corners to the bottom edge
-  const yb = c.r / st.tread * c.run - cOff, x0 = cOff * st.tread / c.r;
-  const H = Math.ceil(st.rise * sc + pad * 2 + 16);
-  const X = x => (pad + x * sc).toFixed(1), Y = y => (H - pad - 10 - y * sc).toFixed(1);
-  const pts = [[x0, 0], [0, 0]];
-  for (let i = 0; i < c.n; i++) { pts.push([i * st.tread, (i + 1) * c.r]); if (i < c.treads) pts.push([(i + 1) * st.tread, (i + 1) * c.r]); }
-  pts.push([c.run, yb]);
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Stringer side view">
-    <line x1="${pad - 10}" y1="${Y(0)}" x2="${W - pad + 10}" y2="${Y(0)}" stroke="#8E958A" stroke-width="1.5"/>
-    <polygon points="${pts.map(p => X(p[0]) + ',' + Y(p[1])).join(' ')}" fill="#F3E3C3" stroke="#8A6A45" stroke-width="2"/>
-    <text x="${X(0) - 4}" y="${(+Y(c.r / 2) + 4).toFixed(1)}" font-size="11" text-anchor="end" fill="#5D6459">${esc(fmtIn(c.r))}</text>
-    <text x="${X(st.tread / 2)}" y="${(+Y(c.r) - 5).toFixed(1)}" font-size="11" text-anchor="middle" fill="#5D6459">${esc(fmtIn(st.tread))}</text>
-    <text x="${X(c.run / 2)}" y="${(+Y(0) + 14).toFixed(1)}" font-size="11" text-anchor="middle" fill="#5D6459">run ${esc(fmtFtIn(c.run))}</text>
-  </svg>`;
-}
-function stairCard(st, c, i) {
-  const warn = stairWarn(st, c);
-  return `<div class="st-card"><div class="facts">
-    <h4>${esc(st.name || 'Stair')}${st.count > 1 ? ' × ' + st.count : ''}</h4>
-    Floor to floor <b>${esc(fmtFtIn(st.rise))}</b> (${esc(fmtIn(st.rise))})<br>
-    <b>${c.n}</b> risers at <b>${esc(fmtIn(c.r))}</b> · <b>${c.treads}</b> treads at <b>${esc(fmtIn(st.tread))}</b><br>
-    Total run <b>${esc(fmtFtIn(c.run))}</b> · stringer about <b>${esc(fmtFtIn(c.need))}</b> long · <b>${esc(fmtIn(c.throat))}</b> left under the cuts<br>
-    <div class="st-order">Order: ${c.boards} × ${esc(c.lum.label)} × ${c.ft}'</div>
-    ${warn.map(x => `<div class="st-warn">${esc(x)}</div>`).join('')}
-    ${i != null ? `<button class="rm" data-strm="${i}" style="margin-top:6px">Remove</button>` : ''}
-  </div>${stairSvg(st, c)}</div>`;
-}
-function readStairForm() {
-  const st = { name: $('stName').value.trim(), rise: parseInches($('stRise').value), tread: parseInches($('stTread').value),
-    maxRiser: parseInches($('stMax').value), width: parseInches($('stWidth').value), per: Math.floor(+$('stPer').value),
-    count: Math.floor(+$('stCount').value), lumber: $('stLumber').value, thick: null };
-  if ((STAIR_LUMBER[st.lumber] || {}).lvl) st.thick = +$('stThick').value;
-  const bad = !st.rise ? 'Enter the floor-to-floor height, like 9\' 1 1/8".' : !st.tread ? 'Enter the tread depth.' : !st.maxRiser ? 'Enter the max riser.' :
-    !st.width ? 'Enter the stair width.' : !(st.per > 0) ? 'Enter how many stringers per stair.' : !(st.count > 0) ? 'Enter how many of this stair.' : '';
-  return { st, bad };
-}
-function renderStairPreview() {
-  const { st, bad } = readStairForm();
-  $('stPreview').innerHTML = bad || !st.rise ? '' : '<p class="note" style="margin:0 0 6px">Preview</p>' + stairCard(st, stairCalc(st), null);
+  return [...m.values()].sort((x, y) => x.label.localeCompare(y.label) || x.ft - y.ft);
 }
 function renderStairs() {
   if (!$('stLumber').options.length) {
     $('stLumber').innerHTML = Object.keys(STAIR_LUMBER).map(k => `<option value="${esc(k)}">${esc(STAIR_LUMBER[k].label || STAIR_LUMBER[k].name)}</option>`).join('');
     $('stLumber').value = '2x12';
+    $('stLen').innerHTML = STAIR_LENGTHS.map(f => `<option value="${f}">${f}'</option>`).join('');
+    $('stLen').value = '16';
   }
   $('stThickWrap').hidden = !(STAIR_LUMBER[$('stLumber').value] || {}).lvl;
-  $('stList').innerHTML = state.stairs.map((st, i) => stairCard(st, stairCalc(st), i)).join('');
-  $('stList').querySelectorAll('[data-strm]').forEach(b => b.onclick = () => { state.stairs.splice(+b.dataset.strm, 1); renderStairs(); renderSheet(); updateOutputButtons(); });
-  renderStairPreview();
+  const t = $('stList');
+  if (!state.stairs.length) { t.innerHTML = ''; return; }
+  t.innerHTML = `<div class="tbl-wrap"><table><thead><tr><th>Lumber</th><th>Length</th><th style="text-align:right">How many</th><th></th></tr></thead><tbody>` +
+    state.stairs.map((st, i) => { const c = stairCalc(st); return `<tr><td>${esc(c.lum.label)}</td><td>${c.ft}'</td>
+      <td style="text-align:right"><input type="number" min="1" step="1" value="${st.qty}" data-stq="${i}" aria-label="How many ${esc(c.lum.label)} ${c.ft}'"></td>
+      <td><button class="rm" data-strm="${i}">Remove</button></td></tr>`; }).join('') + '</tbody></table></div>';
+  t.querySelectorAll('[data-strm]').forEach(b => b.onclick = () => { state.stairs.splice(+b.dataset.strm, 1); renderStairs(); renderSheet(); updateOutputButtons(); });
+  t.querySelectorAll('[data-stq]').forEach(inp => inp.onchange = () => {
+    const n = Math.floor(+inp.value);
+    if (n > 0) state.stairs[+inp.dataset.stq].qty = n; else inp.value = state.stairs[+inp.dataset.stq].qty;
+    renderSheet(); updateOutputButtons();
+  });
 }
 function stairSheetHtml() {
   if (!state.stairs.length) return '';
   return `<div class="blk" style="margin-top:14px;max-width:520px"><h3>Stair stringers</h3>` +
-    stairOrder().map(o => `<div class="grp"><div>${esc(o.label)}</div><div class="l">${o.ft}'</div><div class="q">${fmtQ(o.qty)}</div></div>`).join('') +
-    state.stairs.map(st => `<div style="font-size:12px;color:var(--muted);padding:2px 0">${esc(stairNote(st, stairCalc(st)))}</div>`).join('') + '</div>';
+    stairOrder().map(o => `<div class="grp"><div>${esc(o.label)}</div><div class="l">${o.ft}'</div><div class="q">${fmtQ(o.qty)}</div></div>`).join('') + '</div>';
 }
-['stName', 'stRise', 'stTread', 'stMax', 'stWidth', 'stPer', 'stCount', 'stLumber'].forEach(id => $(id).addEventListener('input', renderStairPreview));
-$('stLumber').addEventListener('change', () => { $('stThickWrap').hidden = !(STAIR_LUMBER[$('stLumber').value] || {}).lvl; renderStairPreview(); });
-$('stThick').addEventListener('change', renderStairPreview);
-$('stAddBtn').onclick = () => {
-  const { st, bad } = readStairForm();
-  if (bad) { toast(bad); return; }
-  state.stairs.push(st);
-  $('stName').value = ''; $('stRise').value = '';
+$('stLumber').addEventListener('change', () => { $('stThickWrap').hidden = !(STAIR_LUMBER[$('stLumber').value] || {}).lvl; });
+function addStringers() {
+  const qty = Math.floor(+$('stQty').value);
+  if (!(qty > 0)) { toast('Enter how many stringers.'); $('stQty').focus(); return; }
+  const st = { lumber: $('stLumber').value, thick: (STAIR_LUMBER[$('stLumber').value] || {}).lvl ? +$('stThick').value : null, ft: +$('stLen').value, qty };
+  const lab = lumberOf(st).label, same = state.stairs.find(x => lumberOf(x).label === lab && x.ft === st.ft);
+  if (same) same.qty += qty; else state.stairs.push(st);
+  $('stQty').value = '';
   renderStairs(); renderSheet(); updateOutputButtons();
-  toast(`Added ${st.name || 'the stair'}: ${stairCalc(st).boards} stringers.`);
-};
+  toast(`Added ${qty} × ${lab} × ${st.ft}' stringers.`);
+}
+$('stAddBtn').onclick = addStringers;
+$('stQty').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); addStringers(); } };
 
 const host = window.parent !== window ? window.parent : null;
 /* ---------- glue and screws to order with the list ---------- */
