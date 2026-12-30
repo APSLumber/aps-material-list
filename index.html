@@ -371,7 +371,7 @@ td .rm { background: none; border: 0; color: var(--muted); text-decoration: unde
   <details>
     <summary>How the list is figured</summary>
     <div class="note">
-      <p><b>Precut studs</b>: 2x4 and 2x6 studs, kings, jacks and backers cut at exactly 92 5/8".</p>
+      <p><b>Precut studs</b>: 2x4 and 2x6 studs, kings, jacks and backers cut at exactly 92 5/8". In a precut package, the ones at exactly 104 5/8" are precut studs too, and all precut studs ship to the site, since they need no cut.</p>
       <p><b>Studs and Trimmers</b>: the same parts at other lengths. Under 92 5/8" are cut from 92 5/8" stock (two per stud when 46 5/16" or less), up to 104 5/8" from 104 5/8", up to 10' from 10', and longer ones from the next even length (12', 14', 16' ...), one per board. Treated and 2x8 studs, kings and trimmers are listed here too, by the next even length from 8' up. Studs, kings and trimmers never go in the lineal.</p>
       <p><b>Lineal</b>: plates, sills, headers, cripples, blocking and other 2x4/2x6 parts, nested into 12' boards. Pieces over 12' get their own 14', 16' or longer board. Treated (PT) and SYP plates are listed on their own.</p>
       <p><b>Headers</b>: 2x8, 2x10 and 2x12 headers of each size all come out of one board length between 8' and 16' (2' steps). Every length that fits the longest header is tried and the one with the least total scrap is used. A header longer than 16' gets its own board in the next even length and nothing else is cut from it. 1x lumber follows the same rule. 2x4 and 2x6 headers are in the lineal. LVL and other engineered pieces are listed by the next even length.</p>
@@ -811,7 +811,7 @@ function calculate(panels, opt) {
   panels.forEach(p => p.pieces.forEach(pc => { for (let i = 0; i < pc.qty; i++) all.push(pc); }));
 
   const studs = {};    // mat -> {short, mid, ten}
-  const precut = {};   // mat -> n
+  const precut = {};   // mat -> {label -> {inch, n}}
   const lineal = {};   // key -> [len]
   const headers = {};  // mat -> [len]
   const engineered = {}; // name -> {ft: n}
@@ -836,7 +836,9 @@ function calculate(panels, opt) {
     const tk = pc.treat ? pc.mat + (pc.treat === 'PT' ? 'PT' : ' SYP') : pc.mat;
     if (thick === 2 && isStudLike(pc.desc)) {
       // studs, kings, trimmers and backers of every size and treatment go in Studs and Trimmers, by stock length
-      if (!pc.treat && (width === 4 || width === 6) && Math.abs(pc.len - PRECUT) < 0.01) { precut[pc.mat] = (precut[pc.mat] || 0) + 1; continue; }
+      // precut studs (no cut): 92 5/8" always; 104 5/8" too in a precut package, where they ship to site with the 92 5/8"
+      const pl = !pc.treat && (width === 4 || width === 6) ? (Math.abs(pc.len - PRECUT) < 0.01 ? '92 5/8"' : o.vtpFromTopPlate && Math.abs(pc.len - 104.625) < 0.01 ? '104 5/8"' : null) : null;
+      if (pl) { const m = precut[pc.mat] = precut[pc.mat] || {}; m[pl] = m[pl] || { inch: pc.len, n: 0 }; m[pl].n++; continue; }
       const st = studStock(pc), s = studs[tk] = studs[tk] || {};
       s[st.label] = s[st.label] || { inch: st.inch, n: 0 };
       s[st.label].n += st.inch === PRECUT && pc.len <= PRECUT / 2 ? 0.5 : 1;
@@ -866,7 +868,8 @@ function calculate(panels, opt) {
     if (rows.length) L.studs.push({ type: mat, rows });
   }
   for (const mat of Object.keys(precut).sort(sortMat)) {
-    R.precut.push({ type: mat, rows: [{ len: '92 5/8"', qty: ceilTo(withWaste(precut[mat], o.studWaste), 10) }] });
+    const m = precut[mat];
+    R.precut.push({ type: mat, rows: Object.keys(m).sort((a, b) => m[a].inch - m[b].inch).map(len => ({ len, qty: ceilTo(withWaste(m[len].n, o.studWaste), 10) })) });
   }
 
   // lineal: plain framing lumber first, then treated / SYP, then 1x and others
@@ -1164,7 +1167,7 @@ function mixedCalc(panels, extra) {
   const isPre = p => !!(p.id && state.precutSet[p.id]);
   const pan = panels.filter(p => !isPre(p)), pre = panels.filter(isPre);
   const std = extra.stdHeight || modeHeight(panels.map(p => p.height));
-  const precutStud = pc => /^2x(4|6)$/.test(pc.mat) && !pc.treat && isStudLike(pc.desc) && Math.abs(pc.len - PRECUT) < 0.01;
+  const precutStud = pc => /^2x(4|6)$/.test(pc.mat) && !pc.treat && isStudLike(pc.desc) && (Math.abs(pc.len - PRECUT) < 0.01 || Math.abs(pc.len - 104.625) < 0.01);
   // material list: everything from panel walls, plus precut walls minus their precut studs, sheet VTPs and sheathing
   const mainPanels = pan.concat(pre.map(p => Object.assign({}, p, { sheets: [], pieces: p.pieces.filter(pc => !/\bVTP\b/.test(pc.desc) && !precutStud(pc)) })));
   const A = calculate(mainPanels, Object.assign({}, state.opt, { stdHeight: std, walls: pan.length }));
@@ -1587,9 +1590,9 @@ function isPrecutLength(pc) {
   const st = cutStock(pc);
   return (st.inch === PRECUT || st.inch === 104.625) && Math.abs(pc.len - st.inch) < 0.01;
 }
-// Precut package ship to site pieces: 92 5/8" studs of any kind (untreated 2x4/2x6) and the VTPs
+// Precut package ship to site pieces: 92 5/8" and 104 5/8" studs of any kind (untreated 2x4/2x6) and the VTPs
 function shipsToSite(pc) {
-  return /\bVTP\b/.test(pc.desc) || (/^2x(4|6)$/.test(pc.mat) && !pc.treat && isStudLike(pc.desc) && Math.abs(pc.len - PRECUT) < 0.01);
+  return /\bVTP\b/.test(pc.desc) || (/^2x(4|6)$/.test(pc.mat) && !pc.treat && isStudLike(pc.desc) && (Math.abs(pc.len - PRECUT) < 0.01 || Math.abs(pc.len - 104.625) < 0.01));
 }
 function cutGroups() {
   const g = { panels: 0, rows: new Map(), loose: {} };
