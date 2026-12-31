@@ -1214,18 +1214,10 @@ function renderSite() {
   const head = `<div class="colhead"><span>Type</span><span>Length</span><span>Quantity</span></div>`;
   el.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;align-items:start">
       <div><div class="co">Advanced Precut Systems</div><div class="addr">710 Pacific Ave W, Dassel MN 55325</div></div>
-      <div class="actions"><button class="btn ghost" id="siteDlBtn">Download ship to site (Excel)</button><button class="btn ghost" id="copySiteBtn">Copy ship to site for Excel</button></div></div>
+      <button class="btn ghost" id="copySiteBtn">Copy ship to site for Excel</button></div>
     <h2>${esc(siteTitle())}</h2>
     <div style="max-width:420px">${head}${blk('Precut studs', r.site.precut)}${blk('Wall sheets', sheets)}${blk('Lineal', r.site.vtp)}</div>
     <p class="note" style="margin-top:10px">${r.site.mixed ? `For the ${r.mix.precut} precut walls: their precut studs, wall sheets and very top plates ship to the site on this list. The material list above covers the ${r.mix.panel} panel walls and the rest of the precut walls' lumber.` : 'Precut package: the precut studs, wall sheets and very top plates ship to the site on this list instead of the material list above. Stack blocking and stack bracing are left off.'} Very top plates are the same count and lengths as the top plates; VTPs on the panel sheets are not used.</p>`;
-  $('siteDlBtn').onclick = async () => {
-    const btn = $('siteDlBtn'); btn.disabled = true;
-    try {
-      saveXlsx(await buildSiteXlsx(), siteTitle().replace(/[\\/:*?"<>|]+/g, ' ').trim() + '.xlsx');
-    } catch (e) {
-      toast('The Excel file could not be made. Use Copy ship to site for Excel.');
-    } finally { btn.disabled = false; }
-  };
   $('copySiteBtn').onclick = () => {
     const tsv = toSiteGrid(state.result).map(row => row.map(c => c && typeof c === 'object' ? c.v : (c ?? '')).join('\t')).join('\n');
     navigator.clipboard.writeText(tsv).then(() => toast('Copied. Click cell A1 in Excel and paste.'), () => fallbackCopy(tsv));
@@ -1408,23 +1400,16 @@ const writeGrid = (ws, rows) => {
     if (!cell.font) cell.font = { name: 'Calibri', size: 12 };
   }
 };
-async function addSiteSheet(wb) {
-  const site = wb.addWorksheet('to SITE', { pageSetup: { orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
-  await sheetLook(wb, site);
-  writeGrid(site, toSiteGrid(state.result));
-}
-// Just the ship to site list, on its own
-async function buildSiteXlsx() {
-  const wb = new ExcelJS.Workbook();
-  await addSiteSheet(wb);
-  return wb.xlsx.writeBuffer();
-}
 async function buildXlsx() {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('to BB', { pageSetup: { orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
   await sheetLook(wb, ws);
   writeGrid(ws, gridRows());
-  if (res().site) await addSiteSheet(wb);
+  if (res().site) {
+    const site = wb.addWorksheet('to SITE', { pageSetup: { orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
+    await sheetLook(wb, site);
+    writeGrid(site, toSiteGrid(state.result));
+  }
   const bd = wb.addWorksheet('Piece breakdown');
   bd.columns = [{ header: 'Material', width: 14 }, { header: 'Part', width: 20 }, { header: 'Pieces', width: 10 }, { header: 'Lineal ft', width: 11 }];
   bd.getRow(1).font = { bold: true };
